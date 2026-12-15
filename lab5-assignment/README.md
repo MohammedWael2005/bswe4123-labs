@@ -1,7 +1,7 @@
 # تقرير الواجب الخامس: عميل آمن وموثوق لمكتب الامتحانات (A Safe Client for the Exams Office)
 
-**اسم الطالب:** [اكتب اسمك هنا]  
-**الرقم الجامعي:** [اكتب رقمك الجامعي هنا]  
+**اسم الطالب:** [Mohammed Wael Basal]  
+**الرقم الجامعي:** [120230168]  
 **المساق:** BSWE 4123 - مختبر نظم البرمجة الموزعة (Distributed Software Systems Laboratory)  
 **الجامعة:** جامعة فلسطين (University of Palestine)  
 
