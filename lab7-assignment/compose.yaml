@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-admin123}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  room_booking_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.fastapi
+    container_name: room_booking_service
+    command: uvicorn room_booking_service:app --host 0.0.0.0 --port 8000
+    environment:
+      - DELAY=0.0
+      - FAILURE_RATE=0.0
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health/ready\")'"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  exam_scheduler_service:
+    build:
+      context: .
+      dockerfile: Dockerfile.fastapi
+    container_name: exam_scheduler_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    environment:
+      - ROOM_SERVICE_URL=http://room_booking_service:8000
+      - TIMEOUT=${TIMEOUT:-3.0}
+      - MAX_RETRIES=${MAX_RETRIES:-3}
+    depends_on:
+      room_booking_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8001/health/ready\")'"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  notifier_consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+    container_name: notifier_consumer
+    command: python notifier.py
+    environment:
+      - WORKER_NAME=worker-1
+      - FAILURE_RATE=0.0
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      exam_scheduler_service:
+        condition: service_healthy
+
+  timetable_consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+    container_name: timetable_consumer
+    command: python timetable_consumer.py
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      exam_scheduler_service:
+        condition: service_healthy
